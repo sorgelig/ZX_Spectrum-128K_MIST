@@ -729,6 +729,11 @@ wire       tmx_avail = ~status[13] & ~trdos_en;
 wire       snow_ena = &turbo & ~plus3;
 wire       ula_nWR;
 
+// +2A/+3: the gate array contends RAM banks 4..7, wherever they are paged
+wire       contend_p3 = page_special ?
+                        ((addr[15:14] == 2'b11) ? (~page_reg_plus3[2] & page_reg_plus3[1]) : |page_reg_plus3[2:1]) :
+                        ((addr[15:14] == 2'b01) | ((addr[15:14] == 2'b11) & page_ram[2]));
+
 ULA ULA(.*, .nPortRD(), .nPortWR(ula_nWR), .din(cpu_dout), .page_ram(page_ram[2:0]));
 
 video_mixer #(.LINE_LENGTH(896), .HALF_DEPTH(1)) video_mixer
