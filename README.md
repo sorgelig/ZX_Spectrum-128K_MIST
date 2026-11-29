@@ -23,6 +23,20 @@ Some verilog models from Till Harbaum [Spectrum](https://github.com/mist-devel/m
 
 **Core requires MiST firmware update to build 2016/06/26 or newer!**
 
+### Timing accuracy:
+The Sinclair machines are meant to time exactly like the originals. The figures below were measured in simulation against FUSE's tables and Richard Chandler's ttst48.
+- **48K** and **128K/+2**: memory and IO contention as on the real ULA (pattern 6,5,4,3,2,1,0,0 from T-state 14335 / 14361). ttst48 contended runs pass.
+- **+2A/+3** (Memory: +2A/+3 with Video timings: ULA-128): the gate array's own contention. RAM banks 4-7 are contended wherever they are paged, the pattern is 1,0,7,6,5,4,3,2, and only real memory accesses are held: no IO contention, and no contention of internal T-states or of the refresh. Port $FF has no floating bus.
+- Interrupt length: 32 T-states on the 48K and +2A/+3, 36 on the 128K/+2 and Pentagon.
+- CPU (T80 from [PotapovSergey77/T80](https://github.com/PotapovSergey77/T80/tree/timing-fixes)):
+  - SCF/CCF set the X/Y flags the Zilog way.
+  - Repeating block instructions set X/Y (and, for INxR/OTxR, H and P/V) like a real Z80.
+  - MEMPTR is complete.
+  - An NMI is accepted in 11 T-states.
+  - OTIR/OTDR keep the port address on the bus during their repeat T-states.
+
+The 128K/+2A/+3 CPU runs at 3.5MHz, not the original 3.5469MHz.
+
 ### Installation:
 Copy the *.rbf file at the root of the SD card. You can rename the file to core.rbf if you want the MiST to load it automatically at startup.
 Copy [spectrum.rom](https://github.com/mist-devel/mist-binaries/tree/master/cores/spectrum/spectrum.rom) file to the root of SD card.
