@@ -286,7 +286,7 @@ set_global_assignment -name PRE_FLOW_SCRIPT_FILE "quartus_sh:build_id_verilog.tc
 set_global_assignment -name OPTIMIZE_IOC_REGISTER_PLACEMENT_FOR_TIMING "PACK ALL IO REGISTERS"
 
 
-set_global_assignment -name SEED 0
+set_global_assignment -name SEED 5
 set_global_assignment -name USE_SIGNALTAP_FILE output_files/cpu.stp
 set_global_assignment -name QIP_FILE sys/sys.qip
 set_global_assignment -name QIP_FILE T80/T80.qip

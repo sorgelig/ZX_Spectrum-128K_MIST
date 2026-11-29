@@ -71,12 +71,13 @@ localparam CONF_STR = {
 	"F,TAPCSWTZX,Load Tape;",
 	"O6,Fast tape load,On,Off;",
 	"O7,Joystick swap,Off,On;",
-	"O89,Video timings,ULA-48,ULA-128,Pentagon;",
+	"O89,Video timings,ULA-48,ULA-128,Pentagon,+2A/+3;",
 	"OFG,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%;",
 	"OAC,Memory,Standard 128K,Pentagon 1024K,Profi 1024K,Standard 48K,+2A/+3;",
 	"ODE,Features,ULA+ & Timex,ULA+,Timex,None;",
 	"OHI,MMC Card,Off,divMMC,ZXMMC;",
 	"OKL,General Sound,512KB,1MB,2MB,Disabled;",
+	"OMN,Pentagon border shift,-1,0,+1,-2;",
 	"T0,Reset;",
 	"V,v3.40.",`BUILD_DATE
 };
@@ -298,7 +299,7 @@ always_comb begin
 		'b1X0000001XX: cpu_din = (addr[14] ? sound_data : 8'hFF);
 		'b1X00000001X: cpu_din = ulap_dout;
 		'b1X000000001: cpu_din = port_ff;
-		'b1X000000000: cpu_din = {1'b1, ~tape_in, 1'b1, key_data[4:0] & ({5{addr[12]}} | ~{joy1[1:0], joy1[2], joy1[3], joy1[4]})};
+		'b1X000000000: cpu_din = {1'b1, ear_in, 1'b1, key_data[4:0] & ({5{addr[12]}} | ~{joy1[1:0], joy1[2], joy1[3], joy1[4]})};
 		'b1X1XXXXXXXX: cpu_din = 8'hFF;
 	endcase
 end
@@ -716,6 +717,7 @@ always_comb begin
 	case(status[9:8])
 		      0: {mZX, m128} <= 2'b10;
 		      1: {mZX, m128} <= 2'b11;
+		      3: {mZX, m128} <= 2'b11;
 		default: {mZX, m128} <= 2'b00;
 	endcase
 end
@@ -726,7 +728,8 @@ wire       HSync, VSync, HBlank;
 wire       ulap_ena, ulap_mono, mode512;
 wire       ulap_avail = ~status[14] & ~trdos_en;
 wire       tmx_avail = ~status[13] & ~trdos_en;
-wire       snow_ena = &turbo & ~plus3;
+wire       timing_p3 = (status[9:8] == 3);   // +2A/+3 gate array timings
+wire       snow_ena = &turbo & ~plus3 & ~timing_p3;
 wire       ula_nWR;
 
 // +2A/+3: the gate array contends RAM banks 4..7, wherever they are paged
@@ -734,7 +737,7 @@ wire       contend_p3 = page_special ?
                         ((addr[15:14] == 2'b11) ? (~page_reg_plus3[2] & page_reg_plus3[1]) : |page_reg_plus3[2:1]) :
                         ((addr[15:14] == 2'b01) | ((addr[15:14] == 2'b11) & page_ram[2]));
 
-ULA ULA(.*, .nPortRD(), .nPortWR(ula_nWR), .din(cpu_dout), .page_ram(page_ram[2:0]));
+ULA ULA(.*, .nPortRD(), .nPortWR(ula_nWR), .din(cpu_dout), .page_ram(page_ram[2:0]), .plus3(timing_p3), .pent_bshift(status[23:22]));
 
 video_mixer #(.LINE_LENGTH(896), .HALF_DEPTH(1)) video_mixer
 (
@@ -1031,6 +1034,20 @@ end
 
 assign UART_TX = 1;
 assign tape_in = tape_loaded_reg ? tape_vin : ~UART_RX;
+
+// Bit 6 of port $FE. With nothing on the audio input a real Spectrum (issue 3)
+// reads back the EAR bit it last wrote, so OUT 254,7 then IN 254 gives 191 -
+// which z80test checks before its IN tests. The line input counts as a signal
+// only while it is actually changing.
+reg  [1:0] uart_s;
+reg [24:0] uart_idle = '1;
+always @(posedge clk_sys) begin
+	uart_s <= {uart_s[0], UART_RX};
+	if(uart_s[1] ^ uart_s[0]) uart_idle <= 0;
+	else if(~&uart_idle) uart_idle <= uart_idle + 1'd1;
+end
+wire line_in_active = ~&uart_idle;
+wire ear_in = tape_loaded_reg ? ~tape_vin : line_in_active ? uart_s[1] : ear_out;
 
 
 endmodule
