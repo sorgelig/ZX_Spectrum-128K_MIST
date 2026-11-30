@@ -23,6 +23,26 @@ Some verilog models from Till Harbaum [Spectrum](https://github.com/mist-devel/m
 
 **Core requires MiST firmware update to build 2016/06/26 or newer!**
 
+### Timing accuracy:
+The Sinclair machines are meant to time exactly like the originals. Where the timing was checked, the reference was FUSE's tables, Richard Chandler's ttst48, Jan Bobrowski's btime/stime/ulatest3 figures and the ep4spectrum core, which was itself checked against a real 48K.
+- **Video timings** in the OSD: ULA-48, ULA-128, Pentagon and **+2A/+3**. The timing is chosen independently of the memory model.
+- **48K** and **128K/+2**: memory and IO contention as on the real ULA (pattern 6,5,4,3,2,1,0,0 from T-state 14335 / 14361). ttst48 contended runs pass.
+- **+2A/+3**: the gate array's own contention. RAM banks 4-7 are contended wherever they are paged, the pattern is 1,0,7,6,5,4,3,2, and only real memory accesses are held: no IO contention, and no contention of internal T-states or of the refresh. Port $FF has no floating bus.
+- **Border**: an OUT to port $FE colours the same 8-pixel group as on the real machines. On the 48K/128K the colour is taken a T-state after the group starts, and on the +2A/+3 a group later. The picture is delayed by 2 pixels (8 on the +2A/+3) to allow for this. On the Pentagon the border position against the paper can be set in the OSD (**Pentagon border shift**, -2..+1 pixels, -1 by default).
+- **Floating bus** (port $FF on 48K/128K): FF FF FF bitmap attr bitmap attr FF over each 8 T-states, as on a real 48K.
+- **Snow**: only the refresh cycle with I in $40-$7F causes it.
+- **Interrupt length**: 32 T-states on the 48K and +2A/+3, 36 on the 128K/+2 and Pentagon.
+- **EAR bit** (bit 6 of port $FE): with no signal on the audio input and no tape playing, it reads back the EAR bit last written, as on an issue 3 48K (OUT 254,7: IN 254 gives 191).
+- **Fast tape load** no longer runs the CPU in turbo during the gap after a data block. A program started right after its LOAD therefore begins at the normal speed.
+- **CPU** (T80 from [PotapovSergey77/T80](https://github.com/PotapovSergey77/T80/tree/timing-fixes)):
+  - SCF/CCF set the X/Y flags the Zilog way.
+  - Repeating block instructions set X/Y (and, for INxR/OTxR, H and P/V) like a real Z80.
+  - MEMPTR is complete.
+  - An NMI is accepted in 11 T-states.
+  - OTIR/OTDR keep the port address on the bus during their repeat T-states.
+
+The 128K/+2A/+3 CPU runs at 3.5MHz, not the original 3.5469MHz.
+
 ### Installation:
 Copy the *.rbf file at the root of the SD card. You can rename the file to core.rbf if you want the MiST to load it automatically at startup.
 Copy [spectrum.rom](https://github.com/mist-devel/mist-binaries/tree/master/cores/spectrum/spectrum.rom) file to the root of SD card.
